@@ -1,18 +1,39 @@
-__pycache__/
-*.py[cod]
-*.egg-info/
-.venv/
-venv/
-.env
+# ⚠️ 单段模式（`__pycache__/`、`.env`、`*.log`）在 .dockerignore 里**只匹配根目录**，
+# backend/ 下面的一律漏掉——实测 `backend/.env`（含 DATABASE_URL 与 JWT_SECRET_KEY）、
+# `backend/app/**/__pycache__`（12 个）、`backend/run.log` 都曾随上下文发给 builder。
+# 要"任意层级"必须写 `**/` 前缀。改动这里请务必用探针镜像复验一次。
+
+# ---------------- Python 运行时产物 ----------------
+**/__pycache__/
+**/*.py[cod]
+**/*.egg-info/
+**/.venv/
+**/venv/
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+
+# ---------------- 凭据与日志 ----------------
+**/.env
+**/*.log
+
+# ---------------- 数据库与用户数据 ----------------
 data/
-*.db
-*.db-wal
-*.db-shm
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-.idea/
-.vscode/
-*.log
-.DS_Store
-Thumbs.db
+**/*.db
+**/*.db-wal
+**/*.db-shm
+# 用户上传的图片：运行期数据，不参与构建
+backend/uploads/
+
+# ---------------- 编辑器 / 系统 ----------------
+**/.idea/
+**/.vscode/
+**/.DS_Store
+**/Thumbs.db
+
+# ---------------- 工具私有目录 / 学习资料 ----------------
+# compose 的 context 是仓库根（docker-compose.yml:126），这些虽不会被 Dockerfile
+# 的 COPY 打进镜像，但会作为上下文 tar 打包发给 builder。
+.git/
+.workbuddy/
+docs/

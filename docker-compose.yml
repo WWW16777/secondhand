@@ -1,0 +1,153 @@
+# ==============================================================================
+#  闲置物品二手交易平台 · 本地开发编排
+#
+#  设计目标：只把「必须用 Docker 的中间件」跑在本机容器里，后端应用在本机直跑，
+#           这样改代码有 --reload 即时生效，断点调试也方便。
+#
+#  ① 只起中间件（默认，推荐）
+#       docker compose up -d --wait
+#     然后本机启动后端：run-docker.bat（Windows）/ ./run-docker.sh（macOS、Linux）
+#
+#  ② 连后端一起放进容器（交付 / 演示，全栈一条命令）
+#       docker compose --profile full up -d --build
+#
+#
+#  宿主机端口默认值（可用根目录 .env 覆盖，见 .env.example）
+#       PostgreSQL  localhost:5433   -> PG_HOST_PORT    
+#       Redis       localhost:6379   -> REDIS_HOST_PORT
+#       Kafka       localhost:29092  -> KAFKA_HOST_PORT 
+#
+
+# ==============================================================================
+name: secondhand-platform
+
+services:
+  # ------------------------------------------------------------------ PostgreSQL
+  postgres:
+    image: postgres:16-alpine
+    container_name: sh-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-secondhand}
+      TZ: Asia/Shanghai
+    ports:
+      # 左边是宿主机端口（可改），右边是容器内端口（固定）
+      - "${PG_HOST_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-secondhand}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  # ----------------------------------------------------------------------- Redis
+  redis:
+    image: redis:7-alpine
+    container_name: sh-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${REDIS_HOST_PORT:-6379}:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+
+  # ------------------------------------------ Kafka（KRaft 单节点，不需要 ZooKeeper）
+  # 两个监听器，分别服务两类客户端：
+  #   PLAINTEXT -> kafka:9092        容器内部互通（--profile full 时 api 容器走这条）
+  #   EXTERNAL  -> localhost:29092   宿主机上的进程走这条
+  # 广告地址必须和客户端实际连接的地址一致，否则客户端拿到内网地址会连不上——
+  # 这是 Kafka 在 Docker 里最常见的坑。所以宿主机端口一旦改动，
+  # KAFKA_ADVERTISED_LISTENERS 必须跟着改（下面已经用同一个变量串起来）。
+  kafka:
+    image: apache/kafka:3.9.0
+    container_name: sh-kafka
+    restart: unless-stopped
+    environment:
+      CLUSTER_ID: "MkU3OEVBNTcwNTJENDM2Qk"
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: "broker,controller"
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka:9093"
+
+      KAFKA_LISTENERS: "PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:29092"
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://kafka:9092,EXTERNAL://localhost:${KAFKA_HOST_PORT:-29092}"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT"
+      KAFKA_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
+      KAFKA_INTER_BROKER_LISTENER_NAME: "PLAINTEXT"
+
+      # 数据目录。官方镜像已把 /var/lib/kafka/data 声明为 VOLUME，这里显式写死，
+      # 确保下面的命名卷真的存到 Kafka 数据，而不是落进容器可写层。
+      KAFKA_LOG_DIRS: "/var/lib/kafka/data"
+
+      # 单节点：副本因子必须为 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_NUM_PARTITIONS: "3"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+    ports:
+      - "${KAFKA_HOST_PORT:-29092}:29092"
+    volumes:
+      - kafkadata:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 30s
+
+  # ------------------------------------------------------- MailHog（开发用邮箱）
+  # 真 SMTP，只是不投递到互联网：所有邮件在 http://localhost:8025 里看。
+  # 用途是"找回密码 / 邮箱验证"的本地开发与自动化测试（测试从 /api/v2/messages 取验证码）。
+  # 它没有 healthcheck：MailHog 启动是毫秒级，加一个探针反而容易因为镜像里没有
+  # wget/curl 而误报 unhealthy，导致 `--wait` 超时。
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    container_name: sh-mailhog
+    restart: unless-stopped
+    ports:
+      - "${MAILHOG_SMTP_PORT:-1025}:1025"   # SMTP
+      - "${MAILHOG_WEB_PORT:-8025}:8025"    # Web UI + REST API
+
+  # ------------------------------------------ 后端 API（可选，只在 profile=full 时启动）
+  # 平时不用它：默认 `docker compose up -d` 只会起上面三个中间件。
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: sh-api
+    restart: unless-stopped
+    profiles: ["full"]
+    environment:
+      DEBUG: "false"
+      # 容器之间走服务名 + 容器内端口，不受宿主机端口映射影响
+      DATABASE_URL: "postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-secondhand}"
+      REDIS_URL: "redis://redis:6379/0"
+      KAFKA_BOOTSTRAP_SERVERS: "kafka:9092"
+      JWT_SECRET_KEY: "${JWT_SECRET_KEY:-dev-secret-change-me-in-production}"
+      SMTP_HOST: "mailhog"
+      SMTP_PORT: "1025"
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  redisdata:
+  kafkadata:

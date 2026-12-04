@@ -1,0 +1,24 @@
+# ---------------- Python ----------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ---------------- 环境与数据 ----------------
+.env
+*.log
+backend/uploads/
+
+# ---------------- 编辑器 / 系统 ----------------
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# ---------------- 工具私有目录 / 学习资料 ----------------
+.workbuddy/
+docs/

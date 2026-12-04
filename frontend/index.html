@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>闲置物品二手交易平台</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --panel: #fff; --line: #e5e7eb; --text: #1f2937;
+    --muted: #6b7280; --brand: #2563eb; --brand-dark: #1d4ed8;
+    --green: #16a34a; --red: #dc2626; --amber: #d97706;
+    --radius: 10px; --shadow: 0 1px 3px rgba(0,0,0,.08);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text); font-size: 14px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                 "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+  header {
+    background: var(--panel); border-bottom: 1px solid var(--line);
+    padding: 12px 20px; display: flex; align-items: center; gap: 16px;
+    position: sticky; top: 0; z-index: 20; box-shadow: var(--shadow);
+  }
+  header h1 { font-size: 17px; margin: 0; white-space: nowrap; }
+  header h1 span { color: var(--brand); }
+  .spacer { flex: 1; }
+  .who { color: var(--muted); font-size: 13px; }
+  .badge {
+    background: var(--red); color: #fff; border-radius: 10px; padding: 0 6px;
+    font-size: 11px; margin-left: 4px; line-height: 16px; display: inline-block;
+  }
+  main { max-width: 1180px; margin: 0 auto; padding: 18px 20px 60px; }
+  nav.tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+  nav.tabs button {
+    background: var(--panel); border: 1px solid var(--line); color: var(--muted);
+    padding: 8px 14px; border-radius: var(--radius); cursor: pointer; font-size: 13px;
+  }
+  nav.tabs button.active { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 16px; box-shadow: var(--shadow); margin-bottom: 14px;
+  }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 12px; color: var(--muted); }
+  input, select, textarea {
+    border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
+    font-size: 13px; font-family: inherit; background: #fff; color: var(--text);
+  }
+  input:focus, select:focus, textarea:focus { outline: 2px solid #bfdbfe; border-color: var(--brand); }
+  button.btn {
+    background: var(--brand); color: #fff; border: none; border-radius: 8px;
+    padding: 9px 16px; font-size: 13px; cursor: pointer; font-family: inherit;
+  }
+  button.btn:hover { background: var(--brand-dark); }
+  button.btn.ghost { background: #fff; color: var(--text); border: 1px solid var(--line); }
+  button.btn.ghost:hover { background: #f9fafb; }
+  button.btn.danger { background: var(--red); }
+  button.btn.small { padding: 5px 10px; font-size: 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+  .product {
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 14px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 8px;
+  }
+  .product h3 { margin: 0; font-size: 14px; line-height: 1.4; }
+  .price { color: var(--red); font-size: 18px; font-weight: 600; }
+  .price small { font-size: 12px; font-weight: 400; }
+  .tags { display: flex; gap: 4px; flex-wrap: wrap; }
+  .tag { background: #eff6ff; color: var(--brand); border-radius: 4px; padding: 1px 6px; font-size: 11px; }
+  .meta { color: var(--muted); font-size: 12px; }
+  .pill { border-radius: 20px; padding: 2px 9px; font-size: 11px; }
+  .pill.on_sale { background: #dcfce7; color: var(--green); }
+  .pill.scheduled { background: #fef3c7; color: var(--amber); }
+  .pill.reserved { background: #e0e7ff; color: #4338ca; }
+  .pill.sold { background: #e5e7eb; color: #374151; }
+  .pill.off_shelf { background: #f3f4f6; color: var(--muted); }
+  .pill.removed { background: #fee2e2; color: var(--red); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  .msg { border-left: 3px solid var(--brand); padding: 8px 12px; margin-bottom: 8px; background: #fafafa; border-radius: 0 8px 8px 0; }
+  .msg.unread { background: #eff6ff; }
+  .msg h4 { margin: 0 0 4px; font-size: 13px; }
+  .msg p { margin: 0; color: var(--muted); font-size: 12px; }
+  .modal {
+    position: fixed; inset: 0; background: rgba(15,23,42,.45); display: flex;
+    align-items: center; justify-content: center; z-index: 50; padding: 20px;
+  }
+  .modal .box { background: #fff; border-radius: 12px; padding: 20px; max-width: 520px; width: 100%; max-height: 85vh; overflow: auto; }
+  .toast {
+    position: fixed; right: 20px; bottom: 20px; z-index: 100; display: flex;
+    flex-direction: column; gap: 8px; align-items: flex-end;
+  }
+  .toast div {
+    background: #1f2937; color: #fff; padding: 10px 16px; border-radius: 8px;
+    font-size: 13px; box-shadow: 0 4px 12px rgba(0,0,0,.2); max-width: 340px;
+  }
+  .toast div.err { background: var(--red); }
+  .toast div.ok { background: var(--green); }
+  .empty { color: var(--muted); text-align: center; padding: 30px 0; font-size: 13px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+  .stat { background: #f9fafb; border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+  .stat b { display: block; font-size: 20px; }
+  .stat span { color: var(--muted); font-size: 12px; }
+  .hint { color: var(--muted); font-size: 12px; line-height: 1.7; }
+  .hint code { background: #f3f4f6; padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>♻️ 闲置物品<span>二手交易平台</span></h1>
+  <div class="spacer"></div>
+  <div id="userArea"></div>
+</header>
+
+<main>
+  <nav class="tabs" id="tabs"></nav>
+  <section id="view"></section>
+</main>
+<div class="toast" id="toast"></div>
+<div id="modalRoot"></div>
+
+<script>
+"use strict";
+const API = "/api/v1";
+
+/* ------------------------------ 基础工具 ------------------------------ */
+const state = {
+  token: localStorage.getItem("token") || "",
+  user: JSON.parse(localStorage.getItem("user") || "null"),
+  tab: "market",
+  unread: 0,
+};
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function toast(msg, kind = "") {
+  const el = document.createElement("div");
+  el.className = kind;
+  el.textContent = msg;
+  $("toast").appendChild(el);
+  setTimeout(() => el.remove(), 3200);
+}
+
+/** 统一请求：自动带 token，解包 {code,message,data} 信封 */
+async function api(path, { method = "GET", body, auth = true } = {}) {
+  const headers = { "Content-Type": "application/json" };
+  if (auth && state.token) headers.Authorization = "Bearer " + state.token;
+  const res = await fetch(API + path, {
+    method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  let payload;
+  try { payload = await res.json(); } catch { payload = { code: -1, message: "响应解析失败" }; }
+
+  if (res.status === 401 && auth && state.token) { logout(true); }
+  if (payload.code !== 0) {
+    const err = new Error(payload.message || `请求失败(${res.status})`);
+    err.code = payload.code;
+    throw err;
+  }
+  return payload.data;
+}
+
+/** 上传图片：multipart 不能走 api()（那里写死了 JSON），单独一个请求 */
+async function uploadImage(file) {
+  const fd = new FormData();
+  fd.append("file", file);
+  const headers = state.token ? { Authorization: "Bearer " + state.token } : {};
+  const res = await fetch(API + "/products/images", { method: "POST", headers, body: fd });
+  let payload;
+  try { payload = await res.json(); } catch { payload = { code: -1, message: "上传失败" }; }
+  if (payload.code !== 0) throw new Error(payload.message || "上传失败");
+  return payload.data.url;
+}
+
+function saveSession(token, user) {  state.token = token || ""; state.user = user || null;
+  if (token) localStorage.setItem("token", token); else localStorage.removeItem("token");
+  if (user) localStorage.setItem("user", JSON.stringify(user)); else localStorage.removeItem("user");
+  renderUser();
+}
+
+function logout(silent) {
+  saveSession("", null);
+  if (!silent) toast("已退出登录", "ok");
+  state.tab = "market";
+  renderTabs(); renderView(); refreshUnread();
+}
+
+/* ------------------------------ 顶部用户区 ------------------------------ */
+function renderUser() {
+  const el = $("userArea");
+  if (state.user) {
+    el.innerHTML = `<span class="who">👤 ${esc(state.user.nickname || state.user.username)}
+      ${state.user.is_admin ? '<span class="tag">管理员</span>' : ""}
+      ${state.user.email_verified ? "" : '<button class="btn ghost small" id="verifyMailBtn" title="未验证的邮箱不能用来找回密码">验证邮箱</button>'}
+      <button class="btn ghost small" id="pwdBtn" title="修改登录密码（改完需要重新登录）">改密码</button>
+      <span id="unreadBadge"></span></span>
+      <button class="btn ghost small" id="logoutBtn" style="margin-left:10px">退出</button>`;
+    if (!state.user.email_verified) {
+      $("verifyMailBtn").onclick = showVerifyEmailModal;
+    }
+    $("pwdBtn").onclick = showChangePasswordModal;
+    $("logoutBtn").onclick = async () => {
+      try { await api("/auth/logout", { method: "POST" }); } catch (e) {}
+      logout();
+    };
+    paintUnreadBadge();
+  } else {
+    el.innerHTML = `<button class="btn ghost small" id="loginBtn">登录 / 注册</button>`;
+    $("loginBtn").onclick = showAuthModal;
+  }
+}
+
+function paintUnreadBadge() {
+  const box = $("unreadBadge");
+  if (box) box.innerHTML = state.unread > 0 ? `<span class="badge">${state.unread}</span>` : "";
+}
+
+async function refreshUnread() {
+  if (!state.user) { state.unread = 0; paintUnreadBadge(); return; }
+  try {
+    const d = await api("/messages/unread-count");
+    state.unread = d.unread; paintUnreadBadge();
+  } catch (e) { /* 忽略 */ }
+}
+
+/* ------------------------------ 登录 / 注册 ------------------------------ */
+function showAuthModal() {
+  openModal(`
+    <h3 style="margin-top:0">登录 / 注册</h3>
+    <div class="row" style="margin-bottom:12px">
+      <button class="btn ghost small" id="mLogin">登录</button>
+      <button class="btn ghost small" id="mRegister">注册</button>
+    </div>
+    <div id="authForm"></div>
+    <p class="hint">演示账号：<code>alice / 123456</code>、<code>bob / 123456</code>、
+      管理员 <code>admin / admin123</code></p>`);
+
+  const paint = (mode) => {
+    $("authForm").innerHTML = mode === "login" ? `
+      <div class="field" style="margin-bottom:10px"><label>用户名或邮箱</label>
+        <input id="fUser" value="alice" /></div>
+      <div class="field" style="margin-bottom:14px"><label>密码</label>
+        <input id="fPass" type="password" value="123456" /></div>
+      <button class="btn" id="doAuth" style="width:100%">登录</button>
+      <p class="hint" style="margin-top:8px"><a href="#" id="forgotLink">忘记密码？</a></p>`
+      : `
+      <div class="field" style="margin-bottom:10px"><label>用户名（字母数字下划线，≥3 位）</label>
+        <input id="fUser" placeholder="例如 tommy" /></div>
+      <div class="field" style="margin-bottom:10px"><label>邮箱</label>
+        <input id="fEmail" placeholder="tommy@example.com" /></div>
+      <div class="field" style="margin-bottom:14px"><label>密码（≥6 位）</label>
+        <input id="fPass" type="password" /></div>
+      <button class="btn" id="doAuth" style="width:100%">注册并登录</button>`;
+
+    $("doAuth").onclick = async () => {
+      const username = $("fUser").value.trim();
+      const password = $("fPass").value;
+      try {
+        if (mode === "login") {
+          const d = await api("/auth/login", { method: "POST", body: { username, password }, auth: false });
+          saveSession(d.access_token, d.user);
+          toast("登录成功", "ok");
+        } else {
+          const email = $("fEmail").value.trim();
+          await api("/auth/register", { method: "POST", body: { username, email, password }, auth: false });
+          const d = await api("/auth/login", { method: "POST", body: { username, password }, auth: false });
+          saveSession(d.access_token, d.user);
+          toast("注册成功", "ok");
+        }
+        closeModal(); renderTabs(); renderView(); refreshUnread();
+      } catch (e) { toast(e.message, "err"); }
+    };
+
+    if (mode === "login" && $("forgotLink")) {
+      $("forgotLink").onclick = (e) => { e.preventDefault(); showForgotModal(); };
+    }
+  };
+  $("mLogin").onclick = () => paint("login");
+  $("mRegister").onclick = () => paint("register");
+  paint("login");
+}
+
+/* ------------------------------ 找回密码 ------------------------------ */
+function showForgotModal() {
+  openModal(`
+    <h3 style="margin-top:0">找回密码</h3>
+    <p class="hint">验证码会发到注册邮箱（该邮箱必须已完成验证）。
+      本地开发可在 MailHog 查看：<code>http://localhost:8025</code></p>
+    <div class="field" style="margin-bottom:10px"><label>邮箱</label>
+      <input id="fpEmail" placeholder="alice@example.com" /></div>
+    <button class="btn ghost small" id="fpSend">发送验证码</button>
+    <div style="margin-top:16px">
+      <div class="field" style="margin-bottom:10px"><label>6 位验证码</label>
+        <input id="fpCode" maxlength="6" inputmode="numeric" placeholder="123456" /></div>
+      <div class="field" style="margin-bottom:14px"><label>新密码（≥6 位）</label>
+        <input id="fpPass" type="password" /></div>
+      <button class="btn" id="fpReset" style="width:100%">重置密码</button>
+    </div>`);
+
+  $("fpSend").onclick = async () => {
+    const email = $("fpEmail").value.trim();
+    if (!email) return toast("请填写邮箱", "err");
+    try {
+      await api("/auth/password/forgot", { method: "POST", body: { email }, auth: false });
+      toast("如果该邮箱已注册并验证，验证码已发送", "ok");
+    } catch (e) { toast(e.message, "err"); }
+  };
+
+  $("fpReset").onclick = async () => {
+    const email = $("fpEmail").value.trim();
+    const code = $("fpCode").value.trim();
+    const new_password = $("fpPass").value;
+    if (!email || !/^\d{6}$/.test(code) || new_password.length < 6) {
+      return toast("请填写邮箱、6 位验证码和至少 6 位新密码", "err");
+    }
+    try {
+      await api("/auth/password/reset", {
+        method: "POST", body: { email, code, new_password }, auth: false,
+      });
+      closeModal();
+      toast("密码已重置，请用新密码登录", "ok");
+    } catch (e) { toast(e.message, "err"); }
+  };
+}
+
+/* ------------------------------ 邮箱验证 ------------------------------ */
+function showVerifyEmailModal() {
+  openModal(`
+    <h3 style="margin-top:0">验证邮箱</h3>
+    <p class="hint">当前邮箱：<b>${esc(state.user.email)}</b><br>
+      验证之后才能用它找回密码。本地开发在 MailHog 看信：<code>http://localhost:8025</code></p>
+    <button class="btn ghost small" id="evSend">发送验证码</button>
+    <div style="margin-top:16px">
+      <div class="field" style="margin-bottom:14px"><label>6 位验证码</label>
+        <input id="evCode" maxlength="6" inputmode="numeric" placeholder="123456" /></div>
+      <button class="btn" id="evOk" style="width:100%">确认验证</button>
+    </div>`);
+
+  $("evSend").onclick = async () => {
+    try {
+      await api("/auth/email/send-code", { method: "POST" });
+      toast("验证码已发送，请查收邮箱", "ok");
+    } catch (e) { toast(e.message, "err"); }
+  };
+
+  $("evOk").onclick = async () => {
+    const code = $("evCode").value.trim();
+    if (!/^\d{6}$/.test(code)) return toast("请填写 6 位数字验证码", "err");
+    try {
+      state.user = await api("/auth/email/verify", { method: "POST", body: { code } });
+      closeModal();
+      renderUser();
+      toast("邮箱验证成功", "ok");
+    } catch (e) { toast(e.message, "err"); }
+  };
+}
+
+/* ------------------------------ 修改密码 ------------------------------ */
+/* 与"找回密码"是两条路：
+   - 这里：已登录 + 知道旧密码 → 主动换密码
+   - 找回：登不进去 + 能收邮件 → 用验证码重置
+   后端改完会 token_version += 1，连**当前这个令牌**一起作废，
+   所以成功之后必须主动清会话回登录页，否则用户会撞上"刚改完就 401"。 */
+function showChangePasswordModal() {
+  openModal(`
+    <h3 style="margin-top:0">修改密码</h3>
+    <p class="hint">改完所有设备都会退出登录，需要用新密码重新登录。</p>
+    <div class="field" style="margin-bottom:10px"><label>当前密码</label>
+      <input id="cpOld" type="password" /></div>
+    <div class="field" style="margin-bottom:10px"><label>新密码（≥6 位）</label>
+      <input id="cpNew" type="password" /></div>
+    <div class="field" style="margin-bottom:14px"><label>确认新密码</label>
+      <input id="cpNew2" type="password" /></div>
+    <button class="btn" id="cpGo" style="width:100%">确认修改</button>`);
+
+  $("cpGo").onclick = async () => {
+    const old_password = $("cpOld").value;
+    const new_password = $("cpNew").value;
+    if (!old_password) return toast("请填写当前密码", "err");
+    if (new_password.length < 6) return toast("新密码至少 6 位", "err");
+    if (new_password !== $("cpNew2").value) return toast("两次输入的新密码不一致", "err");
+    if (new_password === old_password) return toast("新密码不能与当前密码相同", "err");
+    try {
+      await api("/users/me/password", {
+        method: "POST",
+        body: { old_password, new_password },
+      });
+      // 后端已把 token_version +1，手里这个令牌此刻已经失效：
+      // 不清会话的话，下一个请求会 401 并静默登出，用户会以为"改密码把账号搞坏了"
+      closeModal();
+      logout(true);
+      toast("密码已修改，请用新密码重新登录", "ok");
+      showAuthModal();
+    } catch (e) { toast(e.message, "err"); }
+  };
+}
+
+/* ------------------------------ 弹窗 ------------------------------ */
+function openModal(html) {
+  $("modalRoot").innerHTML = `<div class="modal" id="modalMask"><div class="box">${html}</div></div>`;
+  $("modalMask").onclick = (e) => { if (e.target.id === "modalMask") closeModal(); };
+}
+function closeModal() { $("modalRoot").innerHTML = ""; }
+
+/* ------------------------------ 标签页 ------------------------------ */
+function renderTabs() {
+  const tabs = [
+    ["market", "商品广场"], ["publish", "发布商品"], ["mine", "我的商品"],
+    ["orders", "我的订单"], ["messages", "站内信"],
+  ];
+  if (state.user && state.user.is_admin) tabs.push(["admin", "管理后台"]);
+  $("tabs").innerHTML = tabs.map(([k, label]) =>
+    `<button data-tab="${k}" class="${state.tab === k ? "active" : ""}">${label}${
+      k === "messages" && state.unread ? `<span class="badge">${state.unread}</span>` : ""}</button>`
+  ).join("");
+  $("tabs").querySelectorAll("button").forEach((b) => {
+    b.onclick = () => { state.tab = b.dataset.tab; renderTabs(); renderView(); };
+  });
+}
+
+function requireLogin() {
+  if (!state.user) { toast("请先登录", "err"); showAuthModal(); return true; }
+  return false;
+}
+
+function renderView() {
+  const v = $("view");
+  const guarded = ["publish", "mine", "orders", "messages"];
+  if (guarded.includes(state.tab) && !state.user) {
+    state.tab = "market";
+    renderTabs();
+    viewMarket(v);
+    showAuthModal();
+    return;
+  }
+  switch (state.tab) {
+    case "publish":  return viewPublish(v);
+    case "mine":     return viewMine(v);
+    case "orders":   return viewOrders(v);
+    case "messages": return viewMessages(v);
+    case "admin":    return viewAdmin(v);
+    default:         return viewMarket(v);
+  }
+}
+
+/* ------------------------------ 商品广场 ------------------------------ */
+const STATUS_TEXT = {
+  on_sale: "在售", scheduled: "预约中", reserved: "已锁定",
+  sold: "已售出", off_shelf: "已下架", removed: "违禁下架",
+};
+const ORDER_TEXT = {
+  pending_payment: "待付款", paid: "已付款", shipped: "已发货",
+  completed: "已完成", cancelled: "已取消",
+};
+
+async function viewMarket(v) {
+  v.innerHTML = `
+    <div class="card">
+      <div class="row">
+        <div class="field"><label>关键词</label><input id="qKw" placeholder="标题/描述" /></div>
+        <div class="field"><label>分类</label>
+          <select id="qCat">
+            <option value="">全部</option>
+            <option>数码</option><option>家居</option><option>图书</option>
+            <option>运动</option><option>服饰</option><option>其他</option>
+          </select></div>
+        <div class="field"><label>标签</label><input id="qTag" placeholder="如：全新" /></div>
+        <div class="field"><label>最低价</label><input id="qMin" type="number" style="width:90px" /></div>
+        <div class="field"><label>最高价</label><input id="qMax" type="number" style="width:90px" /></div>
+        <div class="field"><label>排序</label>
+          <select id="qSort">
+            <option value="-created_at">最新发布</option>
+            <option value="price">价格从低到高</option>
+            <option value="-price">价格从高到低</option>
+            <option value="-view_count">最受欢迎</option>
+          </select></div>
+        <button class="btn" id="qGo">搜索</button>
+      </div>
+    </div>
+    <div id="marketList"></div>`;
+
+  const load = async (page = 1) => {
+    const p = new URLSearchParams({ page, page_size: 12 });
+    const kw = $("qKw").value.trim(), cat = $("qCat").value, tag = $("qTag").value.trim();
+    const min = $("qMin").value, max = $("qMax").value;
+    if (kw) p.set("keyword", kw);
+    if (cat) p.set("category", cat);
+    if (tag) p.set("tag", tag);
+    if (min) p.set("min_price", min);
+    if (max) p.set("max_price", max);
+    p.set("sort", $("qSort").value);
+
+    const box = $("marketList");
+    box.innerHTML = `<div class="empty">加载中…</div>`;
+    try {
+      const d = await api("/products?" + p.toString());
+      box.innerHTML = d.items.length ? `<div class="grid">${d.items.map(cardHTML).join("")}</div>
+        <p class="meta" style="margin-top:12px">共 ${d.total} 件商品</p>`
+        : `<div class="empty">没有符合条件的商品</div>`;
+      box.querySelectorAll("[data-detail]").forEach((el) => {
+        el.onclick = () => showProductDetail(Number(el.dataset.detail));
+      });
+    } catch (e) { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+  };
+
+  $("qGo").onclick = () => load(1);
+  $("qKw").onkeydown = (e) => { if (e.key === "Enter") load(1); };
+  load(1);
+}
+
+function cardHTML(p) {
+  const cover = (p.images && p.images.length)
+    ? `<img src="${esc(p.images[0])}" alt="" style="width:100%;height:150px;object-fit:cover;border-radius:8px;margin-bottom:10px" />`
+    : "";
+  return `<div class="product">
+    ${cover}
+    <div class="tags">
+      <span class="pill ${p.status}">${STATUS_TEXT[p.status] || p.status}</span>
+      <span class="tag">${esc(p.category)}</span>
+    </div>
+    <h3>${esc(p.title)}</h3>
+    <div class="price">¥${p.price.toFixed(2)} <small>库存 ${p.stock}</small></div>
+    <div class="tags">${p.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div>
+    <div class="meta">卖家：${esc(p.seller_name)} · 浏览 ${p.view_count}</div>
+    <button class="btn ghost small" data-detail="${p.id}">查看详情</button>
+  </div>`;
+}
+
+async function showProductDetail(id) {
+  try {
+    const p = await api(`/products/${id}`);
+    openModal(`
+      <h3 style="margin-top:0">${esc(p.title)}</h3>
+      ${(p.images && p.images.length)
+        ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">${
+            p.images.map((u) => `<img src="${esc(u)}" style="width:110px;height:110px;object-fit:cover;border-radius:8px" />`).join("")
+          }</div>`
+        : ""}
+      <div class="tags" style="margin-bottom:10px">
+        <span class="pill ${p.status}">${STATUS_TEXT[p.status] || p.status}</span>
+        <span class="tag">${esc(p.category)}</span>
+        ${p.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join("")}
+      </div>
+      <div class="price" style="margin-bottom:10px">¥${p.price.toFixed(2)} <small>库存 ${p.stock}</small></div>
+      <p style="line-height:1.7">${esc(p.description) || "卖家很懒，没有写描述。"}</p>
+      <p class="meta">卖家：${esc(p.seller_name)} · 浏览 ${p.view_count}${
+        p.publish_at ? ` · 预约发布：${new Date(p.publish_at).toLocaleString()}` : ""}</p>
+      <div style="margin-top:16px; display:flex; gap:8px">
+        <button class="btn" id="buyBtn" ${p.status !== "on_sale" ? "disabled style=opacity:.5" : ""}>立即下单</button>
+        <button class="btn ghost" id="closeBtn">关闭</button>
+      </div>`);
+    $("closeBtn").onclick = closeModal;
+    $("buyBtn").onclick = async () => {
+      if (requireLogin()) return;
+      try {
+        const o = await api("/orders", { method: "POST", body: { product_id: p.id } });
+        closeModal(); toast(`下单成功：${o.order_no}`, "ok");
+        state.tab = "orders"; renderTabs(); renderView(); refreshUnread();
+      } catch (e) { toast(e.message, "err"); }
+    };
+  } catch (e) { toast(e.message, "err"); }
+}
+
+/* ------------------------------ 发布商品 ------------------------------ */
+function viewPublish(v) {
+  v.innerHTML = `
+    <div class="card" style="max-width:640px">
+      <h3 style="margin-top:0">发布闲置</h3>
+      <div class="row">
+        <div class="field" style="flex:1 1 320px"><label>标题 *</label><input id="pT" placeholder="例如：iPhone 13 128G" /></div>
+        <div class="field"><label>价格 *</label><input id="pP" type="number" min="0.01" step="0.01" style="width:120px" /></div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <div class="field"><label>分类</label>
+          <select id="pC"><option>数码</option><option>家居</option><option>图书</option>
+            <option>运动</option><option>服饰</option><option>其他</option></select></div>
+        <div class="field"><label>库存</label><input id="pS" type="number" min="1" value="1" style="width:90px" /></div>
+        <div class="field" style="flex:1 1 220px"><label>标签（逗号分隔）</label>
+          <input id="pTag" placeholder="九成新,可小刀" /></div>
+      </div>
+      <div class="field" style="margin-top:10px"><label>描述</label>
+        <textarea id="pD" rows="3" placeholder="成色、购买时间、交易方式…"></textarea></div>
+      <div class="field" style="margin-top:10px"><label>图片（最多 5 张，JPG/PNG/WEBP，≤2MB）</label>
+        <input id="pImg" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple />
+        <div id="pPreviews" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"></div></div>
+      <div class="field" style="margin-top:10px"><label>预约发布时间（留空 = 立即上架）</label>
+        <input id="pAt" type="datetime-local" /></div>
+      <button class="btn" id="pGo" style="margin-top:14px">发布</button>
+      <p class="hint">填写未来时间即"预约发布"，后台调度器会到点自动上架并发送站内信通知。</p>
+    </div>`;
+
+  let uploaded = [];
+  $("pImg").onchange = async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    if (uploaded.length + files.length > 5) { toast("最多 5 张图片", "err"); return; }
+    for (const f of files) {
+      try {
+        const url = await uploadImage(f);
+        uploaded.push(url);
+        const img = document.createElement("img");
+        img.src = url;
+        img.style.cssText = "width:72px;height:72px;object-fit:cover;border-radius:8px";
+        $("pPreviews").appendChild(img);
+      } catch (err) { toast(err.message, "err"); }
+    }
+    e.target.value = "";
+  };
+
+  $("pGo").onclick = async () => {
+    const title = $("pT").value.trim();
+    const price = parseFloat($("pP").value);
+    if (!title) return toast("请填写标题", "err");
+    if (!(price > 0)) return toast("请填写正确价格", "err");
+    const body = {
+      title, price,
+      category: $("pC").value,
+      stock: parseInt($("pS").value) || 1,
+      tags: $("pTag").value.split(/[,，]/).map((s) => s.trim()).filter(Boolean),
+      description: $("pD").value.trim(),
+      images: uploaded,
+    };
+    const at = $("pAt").value;
+    if (at) body.publish_at = new Date(at).toISOString();
+    try {
+      const p = await api("/products", { method: "POST", body });
+      toast(p.publish_at ? "已预约发布" : "发布成功", "ok");
+      state.tab = "mine"; renderTabs(); renderView();
+    } catch (e) { toast(e.message, "err"); }
+  };
+}
+
+/* ------------------------------ 我的商品 ------------------------------ */
+async function viewMine(v) {
+  v.innerHTML = `<div class="card"><h3 style="margin-top:0">我发布的商品</h3><div id="mineList"></div></div>`;
+  try {
+    const d = await api("/products/mine?page_size=50");
+    const box = $("mineList");
+    if (!d.items.length) { box.innerHTML = `<div class="empty">还没有发布过商品</div>`; return; }
+    box.innerHTML = `<table><thead><tr>
+      <th>商品</th><th>价格</th><th>库存</th><th>状态</th><th>操作</th></tr></thead><tbody>
+      ${d.items.map((p) => `<tr>
+        <td>${esc(p.title)}<div class="meta">${esc(p.category)}</div></td>
+        <td>¥${p.price.toFixed(2)}</td>
+        <td>${p.stock}</td>
+        <td><span class="pill ${p.status}">${STATUS_TEXT[p.status] || p.status}</span>
+          ${p.publish_at && p.status === "scheduled"
+            ? `<div class="meta">${new Date(p.publish_at).toLocaleString()}</div>` : ""}</td>
+        <td>${p.status === "on_sale"
+            ? `<button class="btn ghost small" data-off="${p.id}">下架</button>`
+            : p.status === "off_shelf"
+              ? `<button class="btn ghost small" data-relist="${p.id}">重新上架</button>`
+              : "—"}</td>
+      </tr>`).join("")}</tbody></table>`;
+
+    box.querySelectorAll("[data-off]").forEach((b) => b.onclick = () => act(b, `/products/${b.dataset.off}/off-shelf`, "已下架"));
+    box.querySelectorAll("[data-relist]").forEach((b) => b.onclick = () => act(b, `/products/${b.dataset.relist}/relist`, "已重新上架"));
+  } catch (e) { v.innerHTML = `<div class="card empty">${esc(e.message)}</div>`; }
+}
+
+async function act(btn, path, okMsg) {
+  btn.disabled = true;
+  try { await api(path, { method: "POST", body: {} }); toast(okMsg, "ok"); renderView(); }
+  catch (e) { toast(e.message, "err"); btn.disabled = false; }
+}
+
+/* ------------------------------ 我的订单 ------------------------------ */
+async function viewOrders(v) {
+  v.innerHTML = `
+    <div class="card">
+      <div class="row">
+        <div class="field"><label>视角</label>
+          <select id="oRole"><option value="buyer">我买到的</option><option value="seller">我卖出的</option></select></div>
+        <div class="field"><label>状态</label>
+          <select id="oStatus"><option value="">全部</option>
+            ${Object.entries(ORDER_TEXT).map(([k, t]) => `<option value="${k}">${t}</option>`).join("")}
+          </select></div>
+        <button class="btn" id="oGo">查询</button>
+      </div>
+    </div>
+    <div class="card"><div id="orderList"></div></div>`;
+
+  const load = async () => {
+    const role = $("oRole").value, status = $("oStatus").value;
+    const p = new URLSearchParams({ role, page_size: 50 });
+    if (status) p.set("status", status);
+    const box = $("orderList");
+    box.innerHTML = `<div class="empty">加载中…</div>`;
+    try {
+      const d = await api("/orders?" + p.toString());
+      if (!d.items.length) { box.innerHTML = `<div class="empty">暂无订单</div>`; return; }
+      box.innerHTML = `<table><thead><tr>
+        <th>订单号</th><th>商品</th><th>金额</th><th>状态</th><th>对方</th><th>操作</th>
+        </tr></thead><tbody>${d.items.map((o) => orderRow(o, role)).join("")}</tbody></table>`;
+      bindOrderActions(box);
+    } catch (e) { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+  };
+  $("oGo").onclick = load;
+  $("oStatus").onchange = load;
+  $("oRole").onchange = load;
+  load();
+}
+
+function orderRow(o, role) {
+  const other = role === "buyer" ? `卖家 ${esc(o.seller_name)}` : `买家 ${esc(o.buyer_name)}`;
+  const btns = [];
+  if (role === "buyer") {
+    if (o.status === "pending_payment") btns.push(`<button class="btn small" data-act="pay" data-id="${o.id}">模拟支付</button>`);
+    if (o.status === "shipped") btns.push(`<button class="btn small" data-act="complete" data-id="${o.id}">确认收货</button>`);
+  }
+  if (role === "seller" && o.status === "paid") btns.push(`<button class="btn small" data-act="ship" data-id="${o.id}">发货</button>`);
+  if (["pending_payment", "paid"].includes(o.status)) btns.push(`<button class="btn ghost small" data-act="cancel" data-id="${o.id}">取消</button>`);
+  btns.push(`<button class="btn ghost small" data-act="detail" data-id="${o.id}">详情</button>`);
+  return `<tr>
+    <td>${esc(o.order_no)}<div class="meta">${new Date(o.created_at).toLocaleString()}</div></td>
+    <td>${esc(o.product_title)}</td>
+    <td>¥${o.amount.toFixed(2)}</td>
+    <td><span class="pill ${o.status === "completed" ? "sold" : o.status === "cancelled" ? "removed" : "reserved"}">${o.status_text}</span></td>
+    <td>${other}</td>
+    <td style="display:flex;gap:4px;flex-wrap:wrap">${btns.join("")}</td>
+  </tr>`;
+}
+
+function bindOrderActions(box) {
+  box.querySelectorAll("[data-act]").forEach((b) => {
+    b.onclick = async () => {
+      const id = b.dataset.id, act = b.dataset.act;
+      try {
+        if (act === "detail") return showOrderDetail(id);
+        const url = { pay: "pay", ship: "ship", complete: "complete", cancel: "cancel" }[act];
+        await api(`/orders/${id}/${url}`, { method: "POST", body: { remark: "" } });
+        toast("操作成功", "ok");
+        renderView(); refreshUnread();
+      } catch (e) { toast(e.message, "err"); }
+    };
+  });
+}
+
+async function showOrderDetail(id) {
+  try {
+    const o = await api(`/orders/${id}`);
+    openModal(`
+      <h3 style="margin-top:0">订单 ${esc(o.order_no)}</h3>
+      <p><span class="pill reserved">${o.status_text}</span></p>
+      <table>
+        <tr><th>商品</th><td>${esc(o.product_title)}</td></tr>
+        <tr><th>金额</th><td>¥${o.amount.toFixed(2)}</td></tr>
+        <tr><th>买家</th><td>${esc(o.buyer_name)}</td></tr>
+        <tr><th>卖家</th><td>${esc(o.seller_name)}</td></tr>
+        <tr><th>备注</th><td>${esc(o.remark) || "—"}</td></tr>
+      </table>
+      <h4 style="margin-bottom:6px">状态流转</h4>
+      ${(o.logs || []).map((l) => `<div class="msg"><h4>${esc(l.from_status || "创建")} → ${esc(l.to_status)}</h4>
+        <p>${new Date(l.created_at).toLocaleString()} ${l.remark ? "· " + esc(l.remark) : ""}</p></div>`).join("")}
+      <button class="btn ghost" id="closeBtn" style="margin-top:12px">关闭</button>`);
+    $("closeBtn").onclick = closeModal;
+  } catch (e) { toast(e.message, "err"); }
+}
+
+/* ------------------------------ 站内信 ------------------------------ */
+async function viewMessages(v) {
+  v.innerHTML = `
+    <div class="card">
+      <div class="row">
+        <button class="btn ghost small" id="mRefresh">刷新</button>
+        <button class="btn ghost small" id="mReadAll">全部已读</button>
+        <label class="hint" style="margin-left:6px"><input type="checkbox" id="mUnread" /> 只看未读</label>
+      </div>
+    </div>
+    <div class="card"><div id="msgList"></div></div>`;
+
+  const load = async () => {
+    const p = new URLSearchParams({ page_size: 50 });
+    if ($("mUnread").checked) p.set("only_unread", "true");
+    const box = $("msgList");
+    try {
+      const d = await api("/messages?" + p.toString());
+      if (!d.items.length) { box.innerHTML = `<div class="empty">暂无站内信</div>`; return; }
+      box.innerHTML = d.items.map((m) => `
+        <div class="msg ${m.is_read ? "" : "unread"}">
+          <h4>${esc(m.title)} <span class="tag">${esc(m.category)}</span></h4>
+          <p>${esc(m.content)}</p>
+          <p class="meta">${new Date(m.created_at).toLocaleString()}
+            ${m.is_read ? "" : ` · <a href="#" data-read="${m.id}">标记已读</a>`}</p>
+        </div>`).join("");
+      box.querySelectorAll("[data-read]").forEach((a) => a.onclick = async (ev) => {
+        ev.preventDefault();
+        try { await api(`/messages/${a.dataset.read}/read`, { method: "POST", body: {} }); await load(); refreshUnread(); renderTabs(); }
+        catch (e) { toast(e.message, "err"); }
+      });
+    } catch (e) { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+  };
+  $("mRefresh").onclick = load;
+  $("mUnread").onchange = load;
+  $("mReadAll").onclick = async () => {
+    try { await api("/messages/read-all", { method: "POST", body: {} }); toast("已全部标记为已读", "ok"); load(); refreshUnread(); renderTabs(); }
+    catch (e) { toast(e.message, "err"); }
+  };
+  load();
+}
+
+/* ------------------------------ 管理后台 ------------------------------ */
+async function viewAdmin(v) {
+  v.innerHTML = `
+    <div class="card"><h3 style="margin-top:0">平台统计</h3><div class="stats" id="adminStats"></div></div>
+    <div class="card">
+      <h3 style="margin-top:0">商品管理 <span class="hint">（可强制下架违规商品）</span></h3>
+      <div id="adminProducts"></div>
+    </div>
+    <div class="card"><h3 style="margin-top:0">用户列表</h3><div id="adminUsers"></div></div>`;
+
+  try {
+    const s = await api("/admin/stats");
+    $("adminStats").innerHTML = [
+      ["用户总数", s.users],
+      ["订单总数", s.order_total],
+      ["在售商品", s.products.on_sale || 0],
+      ["预约中", s.products.scheduled || 0],
+      ["已售出", s.products.sold || 0],
+      ["违禁下架", s.products.removed || 0],
+    ].map(([k, n]) => `<div class="stat"><b>${n}</b><span>${k}</span></div>`).join("");
+
+    const p = await api("/admin/products?page_size=50");
+    const pb = $("adminProducts");
+    pb.innerHTML = p.items.length ? `<table><thead><tr>
+      <th>ID</th><th>商品</th><th>卖家</th><th>价格</th><th>状态</th><th>操作</th>
+      </tr></thead><tbody>${p.items.map((it) => `<tr>
+        <td>${it.id}</td><td>${esc(it.title)}</td><td>${esc(it.seller_name)}</td>
+        <td>¥${it.price.toFixed(2)}</td>
+        <td><span class="pill ${it.status}">${STATUS_TEXT[it.status] || it.status}</span></td>
+        <td>${it.status === "removed" ? "—"
+          : `<button class="btn danger small" data-rm="${it.id}" data-title="${esc(it.title)}">强制下架</button>`}</td>
+      </tr>`).join("")}</tbody></table>` : `<div class="empty">暂无商品</div>`;
+    pb.querySelectorAll("[data-rm]").forEach((b) => b.onclick = async () => {
+      const reason = prompt(`强制下架「${b.dataset.title}」的原因：`, "涉嫌违禁品");
+      if (reason === null) return;
+      try {
+        await api(`/admin/products/${b.dataset.rm}/remove`, { method: "POST", body: { reason } });
+        toast("已强制下架，已通知卖家", "ok"); viewAdmin(v);
+      } catch (e) { toast(e.message, "err"); }
+    });
+
+    const u = await api("/admin/users?page_size=50");
+    $("adminUsers").innerHTML = `<table><thead><tr>
+      <th>ID</th><th>用户名</th><th>邮箱</th><th>角色</th><th>状态</th><th>操作</th>
+      </tr></thead><tbody>${u.items.map((x) => `<tr>
+        <td>${x.id}</td><td>${esc(x.username)}</td><td>${esc(x.email)}</td>
+        <td>${x.is_admin ? '<span class="tag">管理员</span>' : "普通用户"}</td>
+        <td>${x.is_active ? "正常" : '<span style="color:var(--red)">已禁用</span>'}</td>
+        <td>${x.is_admin ? "—"
+          : `<button class="btn ghost small" data-uid="${x.id}" data-active="${x.is_active}">${x.is_active ? "禁用" : "启用"}</button>`}</td>
+      </tr>`).join("")}</tbody></table>`;
+    $("adminUsers").querySelectorAll("[data-uid]").forEach((b) => b.onclick = async () => {
+      try {
+        await api(`/admin/users/${b.dataset.uid}/active`, {
+          method: "POST", body: { is_active: b.dataset.active !== "true" },
+        });
+        toast("已更新用户状态", "ok"); viewAdmin(v);
+      } catch (e) { toast(e.message, "err"); }
+    });
+  } catch (e) { toast(e.message, "err"); }
+}
+
+/* ------------------------------ 启动 ------------------------------ */
+renderUser();
+renderTabs();
+renderView();
+refreshUnread();
+</script>
+</body>
+</html>
